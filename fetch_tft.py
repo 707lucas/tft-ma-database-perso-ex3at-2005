@@ -25,9 +25,18 @@ def get(url):
             time.sleep(2)
     return None
 
-league = get(f"https://{REGION_PLATFORM}://") or {}
-entries = sorted(league.get("entries", []), key=lambda x: x.get("leaguePoints", 0), reverse=True)[:30]
-print(f"Joueurs Challenger trouvés : {len(entries)}")
+entries = []
+for tier in ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]:
+    for div in ["I", "II"]:
+        page = get(f"https://{REGION_PLATFORM}://{tier}/{div}?queue=RANKED_TFT&page=1") or []
+        entries.extend(page[:5])
+        time.sleep(0.15)
+
+chall = get(f"https://{REGION_PLATFORM}://") or {}
+entries.extend(chall.get("entries", [])[:10])
+entries = entries[:45]
+print(f"Joueurs Silver+ trouvés : {len(entries)}")
+
 
 match_ids = set()
 for e in entries:
