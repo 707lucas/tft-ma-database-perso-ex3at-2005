@@ -1,0 +1,23 @@
+name: Update TFT Stats
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python fetch_tft.py
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add stats.json
+          git commit -m "Update TFT stats" || exit 0
+          git push
