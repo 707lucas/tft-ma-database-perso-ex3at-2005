@@ -5,8 +5,8 @@ API_KEY = os.environ.get("RIOT_API_KEY", "").strip()
 if not API_KEY:
     raise RuntimeError("Secret RIOT_API_KEY manquant")
 
-REGION_PLATFORM = "euw1"
-REGION_ROUTING = "europe"
+BASE_PLAT = "https://" + "euw1" + ".api." + "riotgames" + ".com"
+BASE_ROUTE = "https://" + "europe" + ".api." + "riotgames" + ".com"
 
 def get(url):
     for _ in range(3):
@@ -33,30 +33,30 @@ def get(url):
             time.sleep(2)
     return None
 
-
 entries = []
 for tier in ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]:
     for div in ["I", "II"]:
-        page = get(f"https://{REGION_PLATFORM}://{tier}/{div}?page=1") or []
+        page = get(f"{BASE_PLAT}/tft/league/v1/entries/{tier}/{div}?page=1") or []
         entries.extend(page[:5])
         time.sleep(0.15)
 
-chall = get(f"https://{REGION_PLATFORM}://") or {}
+chall = get(f"{BASE_PLAT}/tft/league/v1/challenger?queue=RANKED_TFT") or {}
 entries.extend(chall.get("entries", [])[:10])
-print(f"Entrées trouvées : {len(entries)}", entries[:1])
+print(f"Entrées trouvées : {len(entries)}")
 
 match_ids = set()
 for e in entries[:45]:
     puuid = e.get("puuid")
     if not puuid and e.get("summonerId"):
-        s = get(f"https://{REGION_PLATFORM}://{e['summonerId']}")
+        s = get(f"{BASE_PLAT}/tft/summoner/v1/summoners/{e['summonerId']}")
         puuid = s.get("puuid") if s else None
     if puuid:
-        mids = get(f"https://{REGION_ROUTING}://{puuid}/ids?start=0&count=8") or []
+        mids = get(f"{BASE_ROUTE}/tft/match/v1/matches/by-puuid/{puuid}/ids?start=0&count=8") or []
         match_ids.update(mids)
     time.sleep(0.15)
 
 print(f"Matchs uniques trouvés : {len(match_ids)}")
+
 
 
 u_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0, "stars": [0]*3, "places": [0]*8, "icount": [0]*4, "trios": defaultdict(lambda: [0, 0])})
@@ -65,7 +65,7 @@ c_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
 total_boards = 0
 
 for mid in list(match_ids)[:120]:
-    m = get(f"https://{REGION_ROUTING}://{mid}")
+    m = get(f"{BASE_ROUTE}/tft/match/v1/matches/{mid}")
     time.sleep(0.15)
     if not m or "info" not in m:
         continue
