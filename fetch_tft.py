@@ -28,28 +28,27 @@ def get(url):
 entries = []
 for tier in ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]:
     for div in ["I", "II"]:
-        page = get(f"https://{REGION_PLATFORM}://{tier}/{div}?queue=RANKED_TFT&page=1") or []
+        page = get(f"https://{REGION_PLATFORM}://{tier}/{div}?page=1") or []
         entries.extend(page[:5])
         time.sleep(0.15)
 
 chall = get(f"https://{REGION_PLATFORM}://") or {}
 entries.extend(chall.get("entries", [])[:10])
-entries = entries[:45]
-print(f"Joueurs Silver+ trouvés : {len(entries)}")
-
+print(f"Entrées trouvées : {len(entries)}", entries[:1])
 
 match_ids = set()
-for e in entries:
+for e in entries[:45]:
     puuid = e.get("puuid")
     if not puuid and e.get("summonerId"):
         s = get(f"https://{REGION_PLATFORM}://{e['summonerId']}")
         puuid = s.get("puuid") if s else None
     if puuid:
-        mids = get(f"https://{REGION_ROUTING}://{puuid}/ids?count=8") or []
+        mids = get(f"https://{REGION_ROUTING}://{puuid}/ids?start=0&count=8") or []
         match_ids.update(mids)
     time.sleep(0.15)
 
-print(f"Matchs uniques à analyser : {len(match_ids)}")
+print(f"Matchs uniques trouvés : {len(match_ids)}")
+
 
 u_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0, "stars": [0]*3, "places": [0]*8, "icount": [0]*4, "trios": defaultdict(lambda: [0, 0])})
 i_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
