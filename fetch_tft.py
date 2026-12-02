@@ -1,7 +1,10 @@
 import os, json, time, urllib.request, urllib.error
 from collections import defaultdict
 
-API_KEY = os.environ["RIOT_API_KEY"]
+API_KEY = os.environ.get("RIOT_API_KEY", "").strip()
+if not API_KEY:
+    raise RuntimeError("Secret RIOT_API_KEY manquant dans Settings -> Secrets -> Actions")
+
 REGION_PLATFORM = "euw1"
 REGION_ROUTING = "europe"
 
@@ -15,13 +18,16 @@ def get(url):
             if e.code == 429:
                 time.sleep(int(e.headers.get("Retry-After", 5)) + 1)
             else:
+                print(f"HTTP {e.code} sur {url}")
                 return None
-        except Exception:
+        except Exception as ex:
+            print(f"Erreur réseau: {ex}")
             time.sleep(2)
     return None
 
 league = get(f"https://{REGION_PLATFORM}://") or {}
 entries = sorted(league.get("entries", []), key=lambda x: x.get("leaguePoints", 0), reverse=True)[:30]
+print(f"Joueurs Challenger trouvés : {len(entries)}")
 
 match_ids = set()
 for e in entries:
@@ -33,6 +39,8 @@ for e in entries:
         mids = get(f"https://{REGION_ROUTING}://{puuid}/ids?count=8") or []
         match_ids.update(mids)
     time.sleep(0.15)
+
+print(f"Matchs uniques à analyser : {len(match_ids)}")
 
 u_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0, "stars":, "places": [0]*8, "icount": [0]*4, "trios": defaultdict(lambda: [0, 0])})
 i_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
@@ -114,3 +122,5 @@ for k, s in c_stats.items():
 
 with open("stats.json", "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+
+print(f"✅ stats.json généré : {len(out['champions'])} champions, {len(out['items'])} objets, {len(out['comps'])} compos ({total_boards} plateaux)")
