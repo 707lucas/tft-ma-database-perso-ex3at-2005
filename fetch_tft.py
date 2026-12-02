@@ -1,29 +1,38 @@
-import os, json, time, urllib.request, urllib.error
+import os, json, time, subprocess
 from collections import defaultdict
 
 API_KEY = os.environ.get("RIOT_API_KEY", "").strip()
 if not API_KEY:
-    raise RuntimeError("Secret RIOT_API_KEY manquant dans Settings -> Secrets -> Actions")
+    raise RuntimeError("Secret RIOT_API_KEY manquant")
 
 REGION_PLATFORM = "euw1"
 REGION_ROUTING = "europe"
 
 def get(url):
-    req = urllib.request.Request(url, headers={"X-Riot-Token": API_KEY})
     for _ in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return json.loads(r.read().decode())
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                time.sleep(int(e.headers.get("Retry-After", 5)) + 1)
-            else:
-                print(f"HTTP {e.code} sur {url}")
+        res = subprocess.run(
+            ["curl", "-sS", "-m", "15", "-H", f"X-Riot-Token: {API_KEY}", url],
+            capture_output=True, text=True
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            try:
+                data = json.loads(res.stdout)
+                if isinstance(data, dict) and "status" in data:
+                    code = data["status"].get("status_code")
+                    if code == 429:
+                        time.sleep(6)
+                        continue
+                    print(f"API Riot HTTP {code}: {data['status'].get('message')}")
+                    return None
+                return data
+            except Exception as ex:
+                print(f"JSON invalide: {ex}")
                 return None
-        except Exception as ex:
-            print(f"Erreur réseau: {ex}")
+        else:
+            print(f"Erreur curl ({res.returncode}): {res.stderr.strip()}")
             time.sleep(2)
     return None
+
 
 entries = []
 for tier in ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]:
