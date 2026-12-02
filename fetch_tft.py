@@ -42,7 +42,7 @@ for e in entries:
 
 print(f"Matchs uniques à analyser : {len(match_ids)}")
 
-u_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0, "stars":, "places": [0]*8, "icount": [0]*4, "trios": defaultdict(lambda: [0, 0])})
+u_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0, "stars": [0]*3, "places": [0]*8, "icount": [0]*4, "trios": defaultdict(lambda: [0, 0])})
 i_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
 c_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
 total_boards = 0
