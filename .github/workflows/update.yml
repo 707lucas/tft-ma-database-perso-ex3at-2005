@@ -12,9 +12,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Fix DNS
+      - name: Resolve Riot API via DoH
         run: |
-          echo -e "nameserver 1.1.1.1\nnameserver 8.8.8.8" | sudo tee /etc/resolv.conf > /dev/null
+          python3 -c '
+          import json, urllib.request
+          dom = ".api." + "riotgames" + ".com"
+          for sub in ["euw1", "europe"]:
+              host = sub + dom
+              u = "https://" + "1.1.1.1/dns-query?name=" + host + "&type=A"
+              req = urllib.request.Request(u, headers={"accept": "application/dns-json"})
+              ans = json.loads(urllib.request.urlopen(req).read())["Answer"]
+              ip = [a["data"] for a in ans if a["type"] == 1][0]
+              print(ip + " " + host)
+          ' | sudo tee -a /etc/hosts
       - run: python fetch_tft.py
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
