@@ -163,7 +163,7 @@ for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
             items = sorted([it.split("_")[-1] for it in u.get("itemNames", []) if it])
             ic = min(len(items), 3)
 
-                        s = get_u(uname)
+            s = get_u(uname)
             if "byStar" not in s:
                 s["byStar"] = {"1": empty_bucket(), "2": empty_bucket(), "3": empty_bucket()}
             sb = s["byStar"][str(tier + 1)]
