@@ -9961,9 +9961,10 @@ window.__tftPatch = S19PATCH;
                                                                                                           places: Array.isArray(o.places) ? o.places : null,
                                                                                                                   icount: Array.isArray(o.itemCounts) ? o.itemCounts : null,
                                                                                                                           bis: Array.isArray(o.bis) ? o.bis : null,
-                                                                                                                                  bisAvg: pick(o, ["bisAvg"])
-                                                                                                                                      , tbl: (o.tbl && typeof o.tbl === "object") ? o.tbl : null
-    };
+      bisAvg: pick(o, ["bisAvg"]),
+            tbl: (o.tbl && typeof o.tbl === "object") ? o.tbl : null,
+                  byStar: (o.byStar && typeof o.byStar === "object") ? o.byStar : null
+                      };
     });
   }                                                                                                                                                                       
                                                                                                                                                                                                                     function importGS(d) {
@@ -10179,7 +10180,7 @@ window.__tftPatch = S19PATCH;
                                                                                         });
                                                                           }
 
-                                                                            var uStar = 1;
+                                                                            var uStar = 0;
                                                                               function unitKey(uz) {
                                                                                     var head = uz.querySelector(".uhead");
                                                                                         if (!head) return null;
@@ -10213,22 +10214,23 @@ window.__tftPatch = S19PATCH;
                                       var cut = sk.indexOf(" : ");
                                                   var abName = cut > 0 ? sk.slice(0, cut) : "";
                 var desc = cut > 0 ? sk.slice(cut + 3) : sk;
-                    var mult = uStar === 1 ? 1 : uStar === 2 ? 1.8 : 3.24;
-                        var dh = esc(desc).replace(
-                              /([0-9]+(?:[.,][0-9]+)?%?)\s*\/\s*([0-9]+(?:[.,][0-9]+)?%?)\s*\/\s*([0-9]+(?:[.,][0-9]+)?%?)/g,
-                                    function (_, a, b, c) {
-                                            var v = [a, b, c];
-                                                    return "<span class='sval'>" + v[uStar - 1] + "</span>";
-                                                          }
-                                                              );
-                                                                  function sc(v) { return typeof v === "number" ? Math.round(v * mult) : v; }
+  var stCalc = uStar || 1;
+    var mult = stCalc === 1 ? 1 : stCalc === 2 ? 1.8 : 3.24;
+      var dh = esc(desc).replace(
+          /([0-9]+(?:[.,][0-9]+)?%?)\s*\/\s*([0-9]+(?:[.,][0-9]+)?%?)\s*\/\s*([0-9]+(?:[.,][0-9]+)?%?)/g,
+              function (_, a, b, c) {
+                    var v = [a, b, c];
+                          return "<span class='sval'>" + v[stCalc - 1] + "</span>";
+                              }
+                                );
+                                                             function sc(v) { return typeof v === "number" ? Math.round(v * mult) : v; }
                                                                       var rows = [
                                                                             ["PV", sc(sa[0])], ["Dégâts", sc(sa[1])], ["Armure", sa[2]], ["Résist. magique", sa[3]],
                                                                                   ["Vitesse d'attaque", sa[4]], ["Mana", sa[5]], ["Portée", sa[6]]
                                                                                       ].map(function (r) { return "<div>" + r[0] + " : <b>" + esc(r[1] == null ? "—" : r[1]) + "</b></div>"; }).join("");
                                                                                                                               return "<div style='font-weight:800;color:#c8aa6e;letter-spacing:.5px'>COMPÉTENCE</div>" +
-                                              "<div style='margin:3px 0'><b>" + esc(abName) + "</b> <span class='sval'>★" + uStar + "</span></div>" +
-                                                    "<div style='line-height:1.45'>" + dh + "</div>" +
+                                                        "<div style='margin:3px 0'><b>" + esc(abName) + "</b> <span class='sval'>" + (uStar ? "★" + uStar : "★1 (Global)") + "</span></div>" +
+                                                        "<div style='line-height:1.45'>" + dh + "</div>" +
                                                           "<div class='skst'>" + rows + "</div>";
   }
     function enhanceUnitModal() {
@@ -10258,6 +10260,8 @@ window.__tftPatch = S19PATCH;
 
     /* Affiche toujours la structure complète des stats (même avec 0 partie enregistrée) */
     var gUnit = key ? GS.u[key] : null;
+      var activeG = (gUnit && uStar && gUnit.byStar && gUnit.byStar[String(uStar)]) ? gUnit.byStar[String(uStar)] : gUnit;
+      
       var rightCol = [].slice.call(uz.querySelectorAll(".box, div")).find(function (el) {
               if (el.contains(box) || el.querySelector("input")) return false;
                     var t = norm(el.textContent);
@@ -10388,27 +10392,23 @@ window.__tftPatch = S19PATCH;
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }
 
 
-    var gStamp = key + "|" + (gUnit ? "1" : "0");
-        if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
-              rightCol.dataset.emptyStatsDone = gStamp;
-                    renderFullGlobalPanel(rightCol, gUnit);
-                        } else if (gUnit) {
-      var ugl = uz.querySelector(".ugl");
-            if (ugl && ugl.children.length >= 2 && ugl.dataset.gsFullDone !== gStamp) {
-                    ugl.dataset.gsFullDone = gStamp;
-                            var leftCol = ugl.firstElementChild;
-                                    var wrap = document.createElement("div");
-                                            ugl.innerHTML = "";
+  var gStamp = key + "|" + uStar + "|" + (activeG ? "1" : "0");
+    if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
+        rightCol.dataset.emptyStatsDone = gStamp;
+            renderFullGlobalPanel(rightCol, activeG);
+              } else if (activeG) {
+                  var ugl = uz.querySelector(".ugl");
+                      if (ugl && ugl.children.length >= 2 && ugl.dataset.gsFullDone !== gStamp) {
+                            ugl.dataset.gsFullDone = gStamp;
+                                  var leftCol = ugl.firstElementChild;
+                                        var wrap = document.createElement("div");
+                                              ugl.innerHTML = "";
                                                     ugl.appendChild(leftCol);
-                                                            ugl.appendChild(wrap);
-                                                                    renderFullGlobalPanel(wrap, gUnit);
-                                                                          }
-                                                                          
-                                          if (nativeRight && nativeRight.dataset.gsFullDone !== gStamp) {
-                                            nativeRight.dataset.gsFullDone = gStamp;
-                                                    renderFullGlobalPanel(nativeRight, gUnit);
-                                                          }
-                                                              }
+                                                          ugl.appendChild(wrap);
+                                                                renderFullGlobalPanel(wrap, activeG);
+                                                                    }
+                                                                      }
+                                                                                                                                    
 
                                                                                                                                                                                                                                                                                                                                                                                                                                       
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
@@ -10451,16 +10451,18 @@ window.__tftPatch = S19PATCH;
                                   try { enhanceCompList(); } catch (e) {}
                 }, 250);
 
-             document.addEventListener("click", function (ev) {
-              var row = ev.target.closest && ev.target.closest(".ustar-row");
-                  if (row) {
-                          uStar = +row.dataset.ustar || 1;
-                                try { enhanceUnitModal(); } catch (e) {}
-                                      return;
-                  }
-                      if (ev.target.closest && ev.target.closest(".ucard")) uStar = 1;
-        });
+  document.addEventListener("click", function (ev) {
+        var row = ev.target.closest && ev.target.closest(".ustar-row");
+            if (row) {
+                  var clickedStar = +row.dataset.ustar || 1;
+                        uStar = (uStar === clickedStar) ? 0 : clickedStar;
+                              try { enhanceUnitModal(); } catch (e) {}
+                                    return;
+                                        }
+                                            if (ev.target.closest && ev.target.closest(".ucard")) uStar = 0;
+                                              });
 
+  
   /* Contournement autonome Alt Build : copie directe depuis le builder OU menu rapide */
     function getCompKey(cz) {
         var h = cz && cz.querySelector(".chead");
