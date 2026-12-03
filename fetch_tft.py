@@ -163,30 +163,37 @@ for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
             items = sorted([it.split("_")[-1] for it in u.get("itemNames", []) if it])
             ic = min(len(items), 3)
 
-            s = get_u(uname)
-            s["g"] += 1; s["p"] += pl; s["t4"] += is_t4; s["w"] += is_w
-            s["stars"][tier] += 1
-            s["places"][min(max(pl, 1), 8) - 1] += 1
-            s["icount"][ic] += 1
+                        s = get_u(uname)
+            if "byStar" not in s:
+                s["byStar"] = {"1": empty_bucket(), "2": empty_bucket(), "3": empty_bucket()}
+            sb = s["byStar"][str(tier + 1)]
 
-            for it in set(items):
-                add_rec(s["items"], it, pl, is_t4, is_w)
-            for p_it in set(combinations(items, 2)):
-                add_rec(s["pairs"], "|".join(p_it), pl, is_t4, is_w)
-            if len(items) == 3:
-                add_rec(s["trios"], "|".join(items), pl, is_t4, is_w)
-            for tr in set(raw_traits):
-                add_rec(s["traits"], tr, pl, is_t4, is_w)
+            s["stars"][tier] += 1
+            for target_b in (s, sb):
+                target_b["g"] += 1; target_b["p"] += pl; target_b["t4"] += is_t4; target_b["w"] += is_w
+                target_b["places"][min(max(pl, 1), 8) - 1] += 1
+                target_b["icount"][ic] += 1
+                for it in set(items):
+                    add_rec(target_b["items"], it, pl, is_t4, is_w)
+                for p_it in set(combinations(items, 2)):
+                    add_rec(target_b["pairs"], "|".join(p_it), pl, is_t4, is_w)
+                if len(items) == 3:
+                    add_rec(target_b["trios"], "|".join(items), pl, is_t4, is_w)
+                for tr in set(raw_traits):
+                    add_rec(target_b["traits"], tr, pl, is_t4, is_w)
+
             for it in items:
                 add_ic(state["i"], it, pl, is_t4, is_w)
 
         unique_board = set(board_units)
+        unit_tiers = {u.get("character_id", "").split("_")[-1]: str(min(max(u.get("tier", 1), 1), 3)) for u in part.get("units", []) if u.get("character_id")}
         for u1 in unique_board:
             for u2 in unique_board:
                 if u1 != u2:
                     add_rec(get_u(u1)["allies"], u2, pl, is_t4, is_w)
-
+                    add_rec(get_u(u1)["byStar"][unit_tiers[u1]]["allies"], u2, pl, is_t4, is_w)
 state["seenMatches"] = list(seen_set)[-5000:]
+
 
 # 4. Génération du stats.json final
 def pack_rows(dic, base_avg, min_g=1):
