@@ -1,5 +1,11 @@
 import os, json, time, subprocess
 from collections import defaultdict
+from itertools import combinations
+
+# === RÉGLAGES ===
+MIN_TIER = "SILVER"   # Mets "SILVER", "DIAMOND", "MASTER" ou "GRANDMASTER"
+MAX_MATCHES_PER_RUN = 300  # 300 matchs = 2 400 plateaux ajoutés à chaque exécution
+# ================
 
 API_KEY = os.environ.get("RIOT_API_KEY", "").strip()
 if not API_KEY:
@@ -29,66 +35,117 @@ def get(url):
                 print(f"JSON invalide: {ex}")
                 return None
         else:
-            print(f"Erreur curl ({res.returncode}): {res.stderr.strip()}")
             time.sleep(2)
     return None
 
+# 1. Récupération des joueurs selon MIN_TIER
 entries = []
-for tier in ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]:
-    for div in ["I", "II"]:
-        page = get(f"{BASE_PLAT}/tft/league/v1/entries/{tier}/{div}?page=1") or []
-        entries.extend(page[:5])
-        time.sleep(0.15)
+if MIN_TIER in ("SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"):
+    tiers = ["SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"]
+    start_idx = tiers.index(MIN_TIER)
+    for tier in tiers[start_idx:]:
+        for div in ["I", "II"]:
+            page = get(f"{BASE_PLAT}/tft/league/v1/entries/{tier}/{div}?page=1") or []
+            entries.extend(page[:8])
+            time.sleep(0.15)
+
+if MIN_TIER in ("SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"):
+    mast = get(f"{BASE_PLAT}/tft/league/v1/master?queue=RANKED_TFT") or {}
+    entries.extend(mast.get("entries", [])[:25])
+
+if MIN_TIER in ("SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER"):
+    gm = get(f"{BASE_PLAT}/tft/league/v1/grandmaster?queue=RANKED_TFT") or {}
+    entries.extend(gm.get("entries", [])[:25])
 
 chall = get(f"{BASE_PLAT}/tft/league/v1/challenger?queue=RANKED_TFT") or {}
-entries.extend(chall.get("entries", [])[:10])
-print(f"Entrées trouvées : {len(entries)}")
+entries.extend(chall.get("entries", [])[:30])
 
-match_ids = set()
-for e in entries[:45]:
+# Résolution des PUUIDs autorisés (strictement >= MIN_TIER)
+allowed_puuids = set()
+for e in entries[:80]:
     puuid = e.get("puuid")
     if not puuid and e.get("summonerId"):
         s = get(f"{BASE_PLAT}/tft/summoner/v1/summoners/{e['summonerId']}")
         puuid = s.get("puuid") if s else None
+        time.sleep(0.1)
     if puuid:
-        mids = get(f"{BASE_ROUTE}/tft/match/v1/matches/by-puuid/{puuid}/ids?start=0&count=8") or []
-        match_ids.update(mids)
+        allowed_puuids.add(puuid)
+
+print(f"Joueurs >= {MIN_TIER} retenus : {len(allowed_puuids)}")
+
+# 2. Chargement de l'historique cumulé existant (sauf si changement de rang ou de patch)
+state = {"patch": "", "minTier": MIN_TIER, "seenMatches": [], "totalBoards": 0, "u": {}, "i": {}, "c": {}}
+if os.path.exists("stats.json"):
+    try:
+        with open("stats.json", "r", encoding="utf-8") as f:
+            old = json.load(f)
+        if old.get("minTier") == MIN_TIER and "_raw" in old:
+            state = old["_raw"]
+            print(f"Reprise du cumul existant ({state['totalBoards']} plateaux déjà enregistrés)")
+        else:
+            print(f"Changement de rang ({old.get('minTier')} -> {MIN_TIER}) : remise à zéro automatique !")
+    except Exception:
+        pass
+
+seen_set = set(state.get("seenMatches", []))
+
+# 3. Collecte des nouveaux matchs
+match_ids = set()
+for puuid in list(allowed_puuids)[:60]:
+    mids = get(f"{BASE_ROUTE}/tft/match/v1/matches/by-puuid/{puuid}/ids?start=0&count=12") or []
+    for mid in mids:
+        if mid not in seen_set:
+            match_ids.add(mid)
     time.sleep(0.15)
 
-from itertools import combinations
+print(f"Nouveaux matchs à analyser : {len(match_ids)}")
 
-u_stats = defaultdict(lambda: {
-    "g": 0, "p": 0, "t4": 0, "w": 0,
-    "stars": [0]*3, "places": [0]*8, "icount": [0]*4,
-    "items": defaultdict(lambda: [0, 0, 0, 0]),
-    "pairs": defaultdict(lambda: [0, 0, 0, 0]),
-    "trios": defaultdict(lambda: [0, 0, 0, 0]),
-    "allies": defaultdict(lambda: [0, 0, 0, 0]),
-    "traits": defaultdict(lambda: [0, 0, 0, 0])
-})
-i_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
-c_stats = defaultdict(lambda: {"g": 0, "p": 0, "t4": 0, "w": 0})
-total_boards = 0
+def get_u(k):
+    if k not in state["u"]:
+        state["u"][k] = {"g": 0, "p": 0, "t4": 0, "w": 0, "stars": [0]*3, "places": [0]*8, "icount": [0]*4, "items": {}, "pairs": {}, "trios": {}, "allies": {}, "traits": {}}
+    return state["u"][k]
 
-for mid in list(match_ids)[:120]:
+def add_rec(dic, key, pl, t4, w):
+    r = dic.setdefault(key, [0, 0, 0, 0])
+    r[0] += 1; r[1] += pl; r[2] += t4; r[3] += w
+
+def add_ic(dic, key, pl, t4, w):
+    r = dic.setdefault(key, [0, 0, 0, 0])
+    r[0] += 1; r[1] += pl; r[2] += t4; r[3] += w
+
+strict_filter = MIN_TIER in ("MASTER", "GRANDMASTER")
+
+for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
     m = get(f"{BASE_ROUTE}/tft/match/v1/matches/{mid}")
     time.sleep(0.15)
-    if not m or "info" not in m:
+    if not m or "info" not in m or m["info"].get("tft_set_number") != 19:
         continue
+
+    # Détection changement de patch (ex: 19.1 -> 19.2) => purge automatique
+    gv = str(m["info"].get("game_version", ""))
+    patch = ".".join(gv.split("Releases/")[-1].split(".")[:2]) if "Releases/" in gv else ""
+    if patch and state["patch"] and patch != state["patch"]:
+        print(f"Nouveau patch détecté ({state['patch']} -> {patch}) : remise à zéro automatique !")
+        state = {"patch": patch, "minTier": MIN_TIER, "seenMatches": [], "totalBoards": 0, "u": {}, "i": {}, "c": {}}
+        seen_set.clear()
+    if patch:
+        state["patch"] = patch
+
+    seen_set.add(mid)
     for part in m["info"].get("participants", []):
+        if strict_filter and part.get("puuid") not in allowed_puuids:
+            continue
+
         pl = part.get("placement", 8)
         is_t4 = 1 if pl <= 4 else 0
         is_w = 1 if pl == 1 else 0
-        total_boards += 1
+        state["totalBoards"] += 1
 
         raw_traits = [t["name"].split("_")[-1] for t in part.get("traits", []) if t.get("style", 0) >= 1]
         active_traits = sorted([t["name"].split("_")[-1] for t in part.get("traits", []) if t.get("style", 0) >= 2])
         if active_traits:
             cname = " ".join(active_traits[:2])
-            c_stats[cname]["g"] += 1
-            c_stats[cname]["p"] += pl
-            c_stats[cname]["t4"] += is_t4
-            c_stats[cname]["w"] += is_w
+            add_ic(state["c"], cname, pl, is_t4, is_w)
 
         board_units = []
         for u in part.get("units", []):
@@ -100,79 +157,69 @@ for mid in list(match_ids)[:120]:
             items = sorted([it.split("_")[-1] for it in u.get("itemNames", []) if it])
             ic = min(len(items), 3)
 
-            s = u_stats[uname]
+            s = get_u(uname)
             s["g"] += 1; s["p"] += pl; s["t4"] += is_t4; s["w"] += is_w
             s["stars"][tier] += 1
             s["places"][min(max(pl, 1), 8) - 1] += 1
             s["icount"][ic] += 1
 
             for it in set(items):
-                rec = s["items"][it]
-                rec[0] += 1; rec[1] += pl; rec[2] += is_t4; rec[3] += is_w
-
+                add_rec(s["items"], it, pl, is_t4, is_w)
             for p_it in set(combinations(items, 2)):
-                pk = "|".join(p_it)
-                rec = s["pairs"][pk]
-                rec[0] += 1; rec[1] += pl; rec[2] += is_t4; rec[3] += is_w
-
+                add_rec(s["pairs"], "|".join(p_it), pl, is_t4, is_w)
             if len(items) == 3:
-                tk = "|".join(items)
-                rec = s["trios"][tk]
-                rec[0] += 1; rec[1] += pl; rec[2] += is_t4; rec[3] += is_w
-
+                add_rec(s["trios"], "|".join(items), pl, is_t4, is_w)
             for tr in set(raw_traits):
-                rec = s["traits"][tr]
-                rec[0] += 1; rec[1] += pl; rec[2] += is_t4; rec[3] += is_w
-
+                add_rec(s["traits"], tr, pl, is_t4, is_w)
             for it in items:
-                ist = i_stats[it]
-                ist["g"] += 1; ist["p"] += pl; ist["t4"] += is_t4; ist["w"] += is_w
+                add_ic(state["i"], it, pl, is_t4, is_w)
 
         unique_board = set(board_units)
         for u1 in unique_board:
             for u2 in unique_board:
                 if u1 != u2:
-                    rec = u_stats[u1]["allies"][u2]
-                    rec[0] += 1; rec[1] += pl; rec[2] += is_t4; rec[3] += is_w
+                    add_rec(get_u(u1)["allies"], u2, pl, is_t4, is_w)
 
+state["seenMatches"] = list(seen_set)[-5000:]
+
+# 4. Génération du stats.json final
 def pack_rows(dic, base_avg, min_g=1):
     rows = []
     for k, (g, p, t4, w) in dic.items():
         if g < min_g:
             continue
         avg = p / g
-        rows.append([
-            k.split("|"),
-            g,
-            round(avg - base_avg, 2),
-            round(avg, 2),
-            round(t4 / g * 100, 1),
-            round(w / g * 100, 1)
-        ])
+        rows.append([k.split("|"), g, round(avg - base_avg, 2), round(avg, 2), round(t4 / g * 100, 1), round(w / g * 100, 1)])
     rows.sort(key=lambda r: (r[3], -r[1]))
     return rows
 
-out = {"updatedAt": int(time.time() * 1000), "games": total_boards, "champions": {}, "items": {}, "comps": {}}
+out = {
+    "updatedAt": int(time.time() * 1000),
+    "patch": state["patch"],
+    "minTier": MIN_TIER,
+    "games": state["totalBoards"],
+    "champions": {},
+    "items": {},
+    "comps": {},
+    "_raw": state
+}
 
-for k, s in u_stats.items():
+for k, s in state["u"].items():
     if s["g"] < 2:
         continue
     base_avg = s["p"] / s["g"]
     trios_rows = pack_rows(s["trios"], base_avg, min_g=1)
-    best_trio = trios_rows[0][0] if trios_rows else None
-    best_avg = trios_rows[0][3] if trios_rows else None
-
     out["champions"][k] = {
         "games": s["g"],
-        "playRate": round(s["g"] / max(total_boards, 1) * 100, 1),
+        "playRate": round(s["g"] / max(state["totalBoards"], 1) * 100, 1),
         "avgPlace": round(base_avg, 2),
         "top4": round(s["t4"] / s["g"] * 100, 1),
         "winrate": round(s["w"] / s["g"] * 100, 1),
         "stars": [round(x / s["g"] * 100, 1) for x in s["stars"]],
         "places": [round(x / s["g"] * 100, 1) for x in s["places"]],
         "itemCounts": [round(x / s["g"] * 100, 1) for x in s["icount"]],
-        "bis": best_trio,
-        "bisAvg": best_avg,
+        "bis": trios_rows[0][0] if trios_rows else None,
+        "bisAvg": trios_rows[0][3] if trios_rows else None,
         "tbl": {
             "items": pack_rows(s["items"], base_avg, min_g=1),
             "pairs": pack_rows(s["pairs"], base_avg, min_g=1),
@@ -182,22 +229,18 @@ for k, s in u_stats.items():
         }
     }
 
-for k, s in i_stats.items():
-    if s["g"] >= 3:
-        out["items"][k] = {"games": s["g"], "avgPlace": round(s["p"] / s["g"], 2), "top4": round(s["t4"] / s["g"] * 100, 1), "winrate": round(s["w"] / s["g"] * 100, 1)}
+for k, (g, p, t4, w) in state["i"].items():
+    if g >= 3:
+        out["items"][k] = {"games": g, "avgPlace": round(p / g, 2), "top4": round(t4 / g * 100, 1), "winrate": round(w / g * 100, 1)}
 
-for k, s in c_stats.items():
-    if s["g"] >= 3:
-        out["comps"][k] = {"games": s["g"], "avgPlace": round(s["p"] / s["g"], 2), "top4": round(s["t4"] / s["g"] * 100, 1), "winrate": round(s["w"] / s["g"] * 100, 1)}
+for k, (g, p, t4, w) in state["c"].items():
+    if g >= 3:
+        out["comps"][k] = {"games": g, "avgPlace": round(p / g, 2), "top4": round(t4 / g * 100, 1), "winrate": round(w / g * 100, 1)}
 
-if total_boards == 0 or not out["champions"]:
+if state["totalBoards"] == 0 or not out["champions"]:
     raise RuntimeError("0 partie récupérée")
 
 with open("stats.json", "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 
-print(f"✅ stats.json complet généré : {len(out['champions'])} champions, {len(out['items'])} objets, {len(out['comps'])} compos ({total_boards} plateaux)")
-
-
-
-
+print(f"✅ stats.json ({MIN_TIER}+ | patch {state['patch']}) : {len(out['champions'])} champions, {len(out['items'])} objets, {len(out['comps'])} compos ({state['totalBoards']} plateaux cumulés)")
