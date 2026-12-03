@@ -10392,18 +10392,14 @@ window.__tftPatch = S19PATCH;
         if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
               rightCol.dataset.emptyStatsDone = gStamp;
                     renderFullGlobalPanel(rightCol, gUnit);
-                        } else if (!rightCol && gUnit) {
-                              /* Trouve la colonne droite native contenant "◆ STATS" et la remplace entièrement par les stats globales */
-                                    var statsBox = [].slice.call(uz.querySelectorAll(".box")).find(function (b) {
-                                            return norm(b.textContent).indexOf("stats") === 0 && norm(b.textContent).indexOf("avgplace") >= 0;
-                                                  });
-                                                        var nativeRight = statsBox ? (statsBox.parentElement && statsBox.parentElement.parentElement && statsBox.parentElement.parentElement !== uz ? statsBox.parentElement.parentElement : statsBox.parentElement) : null;
-                                                              if (nativeRight && nativeRight.dataset.gsFullDone !== gStamp) {
-                                                                      nativeRight.dataset.gsFullDone = gStamp;
-                                                                              renderFullGlobalPanel(nativeRight, gUnit);
-                                                                                    }
-                                                                                        }
-
+                        } else if (gUnit) {
+                              var nativeRight = uz.querySelector(".ugl > div:last-child");
+                                    if (nativeRight && nativeRight.dataset.gsFullDone !== gStamp) {
+                                            nativeRight.dataset.gsFullDone = gStamp;
+                                                    renderFullGlobalPanel(nativeRight, gUnit);
+                                                          }
+                                                              }
+                                                              
                                                                                                                                                                                                                                                                                                                                                                                                                                       
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
 
@@ -11270,7 +11266,7 @@ var fr = frameOf(li, se);
   window.addEventListener("tftrole", tick);
   setInterval(tick, 400);
   tick();
-})({"nav":["resultats","builder","outils"],"words":["sauvegarder","importer","exporter","sync","supprimer","effacer","reinitialiser","reset","ajouter","nouvelle","creer","modifier","editer","enregistrer","statsglobales"],"storeAllow":"zoom|theme|filtre|filter"});
+})({"nav":[],"words":[],"storeAllow":".*"});
 } catch (e) {}
 try {
 (function syncAddon() {
