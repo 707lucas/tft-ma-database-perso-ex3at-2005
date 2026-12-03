@@ -10388,18 +10388,21 @@ window.__tftPatch = S19PATCH;
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }
 
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      var gStamp = key + "|" + (gUnit ? "1" : "0");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                rightCol.dataset.emptyStatsDone = gStamp;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      renderFullGlobalPanel(rightCol, gUnit);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          } else if (!rightCol && gUnit) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                /* Si le champion a déjà des parties personnelles, on applique en priorité les stats globales (STATS + BIS) */
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      var mainRight = uz.querySelector(".ugl > div:last-child");
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if (mainRight && mainRight.dataset.gsFullDone !== gStamp) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    mainRight.dataset.gsFullDone = gStamp;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            renderFullGlobalPanel(mainRight, gUnit);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }
+    var gStamp = key + "|" + (gUnit ? "1" : "0");
+        if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
+              rightCol.dataset.emptyStatsDone = gStamp;
+                    renderFullGlobalPanel(rightCol, gUnit);
+                        } else if (!rightCol && gUnit) {
+                              /* Trouve la colonne droite native contenant "◆ STATS" et la remplace entièrement par les stats globales */
+                                    var statsBox = [].slice.call(uz.querySelectorAll(".box")).find(function (b) {
+                                            return norm(b.textContent).indexOf("stats") === 0 && norm(b.textContent).indexOf("avgplace") >= 0;
+                                                  });
+                                                        var nativeRight = statsBox ? (statsBox.parentElement && statsBox.parentElement.parentElement && statsBox.parentElement.parentElement !== uz ? statsBox.parentElement.parentElement : statsBox.parentElement) : null;
+                                                              if (nativeRight && nativeRight.dataset.gsFullDone !== gStamp) {
+                                                                      nativeRight.dataset.gsFullDone = gStamp;
+                                                                              renderFullGlobalPanel(nativeRight, gUnit);
+                                                                                    }
+                                                                                        }
 
                                                                                                                                                                                                                                                                                                                                                                                                                                       
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
@@ -10904,11 +10907,18 @@ try {
   }
   function sweep() {
     if (role() !== "user") return;
-    [].slice.call(document.querySelectorAll("button,a,[role=button],input[type=button],input[type=submit]")).forEach(function (el) {
-      if (el.closest("#tftLock,#tftTopNav")) return;
-      if (creatorOnly(norm(el.tagName === "INPUT" ? el.value : el.textContent))) el.remove();
-    });
-  }
+    [].slice.call(document.querySelectorAll("button,a,[role=button],input[type=button],input[type=submit],[onclick]")).forEach(function (el) {
+            if (el.closest("#tftLock,#tftTopNav,#modal .uhead,#modal .chead")) return;
+                  var rawTxt = (el.tagName === "INPUT" ? el.value : el.textContent) || "";
+                        var t = norm(rawTxt);
+                              var isPlus = /^\s*[+＋]\s*$/.test(rawTxt);
+                                    var act = norm((el.getAttribute("onclick") || "") + (el.getAttribute("title") || "") + (el.getAttribute("aria-label") || ""));
+                                          if (isPlus || creatorOnly(t) || /addcomp|newcomp|delcomp|editcomp|suppr|modif|nouvelle/.test(act)) {
+                                                  el.style.setProperty("display", "none", "important");
+                                                        }
+                                                            });
+
+                                                          }      
   function guardStore() {
     if (S.store || typeof window.store !== "function") return;
     var orig = window.store, re = new RegExp(CFG.storeAllow, "i");
@@ -11271,8 +11281,8 @@ try {
                     "https://" + "raw.communitydragon.org/latest/cdragon/tft/en_us.json"
                       ];
 
-  var KEY = "tftLiveV5", TTL = 12 * 3600 * 1000;
-    var NEED = ["elise", "katarina", "kennen"];
+  var KEY = "tftLiveV7", TTL = 12 * 3600 * 1000;
+    var NEED = ["aurora", "gwen", "evelynn"];
     
       function norm(s) {
           return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -11347,13 +11357,16 @@ function champEntry(ch, alt) {
                                 if (d && d.sets) Object.keys(d.sets).forEach(function (k) { all.push([+k || 0, d.sets[k]]); });
                                     if (d && Array.isArray(d.setData)) d.setData.forEach(function (s) { all.push([+(s && s.number) || 0, s]); });
                                         all = all.filter(function (p) { return p[1] && Array.isArray(p[1].champions); });
-                                            function prio(p) {
-                                                      var names = p[1].champions.map(function (c) { return norm(c.name); });
-                                                            return NEED.every(function (n) { return names.indexOf(n) >= 0; }) ? 0 : 1;
-                                            }
-                                                all.forEach(function (p) { p.push(prio(p)); });
-                                                    all.sort(function (a, b) { return a[2] - b[2] || b[0] - a[0]; });
-                                                        var added = 0;
+      function prio(p) {
+                if (p[0] === 19 || String(p[1].mutator || "").toUpperCase() === "TFTSET19") return 0;
+                        var names = p[1].champions.map(function (c) { return norm(c.name); });
+                                return NEED.every(function (n) { return names.indexOf(n) >= 0; }) ? 1 : 2;
+                                      }
+                                            all.forEach(function (p) { p.push(prio(p)); });
+                                                  all.sort(function (a, b) { return a[2] - b[2] || b[0] - a[0]; });
+                                                        if (all.length) all = [all[0]];
+
+                                                              var added = 0;
                                                             all.forEach(function (p) {
                                                                       p[1].champions.forEach(function (ch) {
                                                                                 if (!ch || !ch.name || !ch.ability || !ch.ability.desc) return;
