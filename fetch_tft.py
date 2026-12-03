@@ -217,30 +217,43 @@ out = {
     "_raw": state
 }
 
+def format_bucket(b, stars_arr=None):
+    if not b or b["g"] < 1:
+        return None
+    b_avg = b["p"] / b["g"]
+    t_rows = pack_rows(b["trios"], b_avg, min_g=1)
+    return {
+        "games": b["g"],
+        "playRate": round(b["g"] / max(state["totalBoards"], 1) * 100, 1),
+        "avgPlace": round(b_avg, 2),
+        "top4": round(b["t4"] / b["g"] * 100, 1),
+        "winrate": round(b["w"] / b["g"] * 100, 1),
+        "stars": stars_arr,
+        "places": [round(x / b["g"] * 100, 1) for x in b["places"]],
+        "itemCounts": [round(x / b["g"] * 100, 1) for x in b["icount"]],
+        "bis": t_rows[0][0] if t_rows else None,
+        "bisAvg": t_rows[0][3] if t_rows else None,
+        "tbl": {
+            "items": pack_rows(b["items"], b_avg, min_g=1),
+            "pairs": pack_rows(b["pairs"], b_avg, min_g=1),
+            "trios": t_rows,
+            "units": pack_rows(b["allies"], b_avg, min_g=1),
+            "traits": pack_rows(b["traits"], b_avg, min_g=1)
+        }
+    }
+
 for k, s in state["u"].items():
     if s["g"] < 2:
         continue
-    base_avg = s["p"] / s["g"]
-    trios_rows = pack_rows(s["trios"], base_avg, min_g=1)
-    out["champions"][k] = {
-        "games": s["g"],
-        "playRate": round(s["g"] / max(state["totalBoards"], 1) * 100, 1),
-        "avgPlace": round(base_avg, 2),
-        "top4": round(s["t4"] / s["g"] * 100, 1),
-        "winrate": round(s["w"] / s["g"] * 100, 1),
-        "stars": [round(x / s["g"] * 100, 1) for x in s["stars"]],
-        "places": [round(x / s["g"] * 100, 1) for x in s["places"]],
-        "itemCounts": [round(x / s["g"] * 100, 1) for x in s["icount"]],
-        "bis": trios_rows[0][0] if trios_rows else None,
-        "bisAvg": trios_rows[0][3] if trios_rows else None,
-        "tbl": {
-            "items": pack_rows(s["items"], base_avg, min_g=1),
-            "pairs": pack_rows(s["pairs"], base_avg, min_g=1),
-            "trios": trios_rows,
-            "units": pack_rows(s["allies"], base_avg, min_g=1),
-            "traits": pack_rows(s["traits"], base_avg, min_g=1)
-        }
-    }
+    stars_pct = [round(x / s["g"] * 100, 1) for x in s["stars"]]
+    entry = format_bucket(s, stars_pct)
+    entry["byStar"] = {}
+    for st_key in ("1", "2", "3"):
+        sb_fmt = format_bucket(s.get("byStar", {}).get(st_key), stars_pct)
+        if sb_fmt:
+            entry["byStar"][st_key] = sb_fmt
+    out["champions"][k] = entry
+
 
 for k, (g, p, t4, w) in state["i"].items():
     if g >= 3:
