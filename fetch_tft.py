@@ -100,9 +100,15 @@ for puuid in list(allowed_puuids)[:60]:
 
 print(f"Nouveaux matchs à analyser : {len(match_ids)}")
 
+def empty_bucket():
+    return {"g": 0, "p": 0, "t4": 0, "w": 0, "places": [0]*8, "icount": [0]*4, "items": {}, "pairs": {}, "trios": {}, "allies": {}, "traits": {}}
+
 def get_u(k):
     if k not in state["u"]:
-        state["u"][k] = {"g": 0, "p": 0, "t4": 0, "w": 0, "stars": [0]*3, "places": [0]*8, "icount": [0]*4, "items": {}, "pairs": {}, "trios": {}, "allies": {}, "traits": {}}
+        b = empty_bucket()
+        b["stars"] = [0]*3
+        b["byStar"] = {"1": empty_bucket(), "2": empty_bucket(), "3": empty_bucket()}
+        state["u"][k] = b
     return state["u"][k]
 
 def add_rec(dic, key, pl, t4, w):
