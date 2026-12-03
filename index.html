@@ -10386,7 +10386,7 @@ window.__tftPatch = S19PATCH;
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         });
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       var gStamp = key + "|" + (gUnit ? "1" : "0");
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           if (rightCol && rightCol.dataset.emptyStatsDone !== gStamp) {
@@ -11264,12 +11264,14 @@ var fr = frameOf(li, se);
 } catch (e) {}
 try {
 (function syncAddon() {
-      var URLS = [
-                    "https://" + "raw.communitydragon.org/latest/cdragon/tft/fr_fr.json",
-                                "https://" + "raw.communitydragon.org/latest/cdragon/tft/en_us.json"
-      ];
+  var URLS = [
+        "https://" + "raw.communitydragon.org/pbe/cdragon/tft/fr_fr.json",
+            "https://" + "raw.communitydragon.org/pbe/cdragon/tft/en_us.json",
+                "https://" + "raw.communitydragon.org/latest/cdragon/tft/fr_fr.json",
+                    "https://" + "raw.communitydragon.org/latest/cdragon/tft/en_us.json"
+                      ];
 
-  var KEY = "tftLiveV4", TTL = 12 * 3600 * 1000;
+  var KEY = "tftLiveV5", TTL = 12 * 3600 * 1000;
     var NEED = ["elise", "katarina", "kennen"];
     
       function norm(s) {
