@@ -10451,16 +10451,18 @@ window.__tftPatch = S19PATCH;
                                   try { enhanceCompList(); } catch (e) {}
                 }, 250);
 
-  document.addEventListener("click", function (ev) {
-        var row = ev.target.closest && ev.target.closest(".ustar-row");
-            if (row) {
-                  var clickedStar = +row.dataset.ustar || 1;
-                        uStar = (uStar === clickedStar) ? 0 : clickedStar;
-                              try { enhanceUnitModal(); } catch (e) {}
-                                    return;
-                                        }
-                                            if (ev.target.closest && ev.target.closest(".ucard")) uStar = 0;
-                                              });
+    document.addEventListener("click", function (ev) {
+            var row = ev.target.closest && ev.target.closest(".ustar-row");
+                  if (row) {
+                          var clickedStar = +row.dataset.ustar || 1;
+                                  uStar = (uStar === clickedStar) ? 0 : clickedStar;
+                                          setTimeout(function () { try { enhanceUnitModal(); } catch (e) {} }, 30);
+                                                  return;
+                                                        }
+                                                              if (ev.target.closest && ev.target.closest(".ucard")) uStar = 0;
+                                                                  }, true);
+
+                                                  
 
   
   /* Contournement autonome Alt Build : copie directe depuis le builder OU menu rapide */
