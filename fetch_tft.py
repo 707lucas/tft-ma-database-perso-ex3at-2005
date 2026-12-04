@@ -79,11 +79,12 @@ if os.path.exists("stats.json"):
     try:
         with open("stats.json", "r", encoding="utf-8") as f:
             old = json.load(f)
-        if old.get("minTier") == MIN_TIER and "_raw" in old:
+        if old.get("minTier") == MIN_TIER and "_raw" in old and any("byStar" in u for u in old["_raw"].get("u", {}).values()):
             state = old["_raw"]
             print(f"Reprise du cumul existant ({state['totalBoards']} plateaux déjà enregistrés)")
         else:
-            print(f"Changement de rang ({old.get('minTier')} -> {MIN_TIER}) : remise à zéro automatique !")
+            print("Mise à niveau du schéma byStar (1★/2★/3★) : recalcul complet !")
+
     except Exception:
         pass
 
