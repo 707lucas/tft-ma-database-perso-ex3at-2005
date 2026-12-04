@@ -149,7 +149,8 @@ for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
         state["totalBoards"] += 1
 
         raw_traits = [t["name"].split("_")[-1] for t in part.get("traits", []) if t.get("style", 0) >= 1]
-        active_traits = sorted([t["name"].split("_")[-1] for t in part.get("traits", []) if t.get("style", 0) >= 2])
+        active_traits = sorted([t["name"].split("_")[-1] for t in part.get("traits", []) if t.get("style", 0) >= 2 and "UniqueTrait" not in t.get("name", "")])
+
         if active_traits:
             cname = " ".join(active_traits[:2])
             add_ic(state["c"], cname, pl, is_t4, is_w)
