@@ -118,10 +118,10 @@ for mid in mids:
 matches = sorted(prev_matches.values(), key=lambda x: x["ts"], reverse=True)[:100]
 
 # 5. Agrégation des stats personnelles (Unités, Carries, Objets, Traits, Tags, Style)
-u_agg = defaultdict(lambda:)
-c_agg = defaultdict(lambda:)
-i_agg = defaultdict(lambda:)
-t_agg = defaultdict(lambda:)
+u_agg = defaultdict(lambda: list((0, 0, 0, 0)))
+c_agg = defaultdict(lambda: list((0, 0, 0, 0)))
+i_agg = defaultdict(lambda: list((0, 0, 0, 0)))
+t_agg = defaultdict(lambda: list((0, 0, 0, 0)))
 
 ad_items = {"BFSword", "InfinityEdge", "LastWhisper", "Deathblade", "GiantSlayer", "RunaansHurricane", "GuinsoosRageblade", "TitansResolve", "SteraksGage", "Bloodthirster", "KrakensFury"}
 ap_items = {"NeedlesslyLargeRod", "JeweledGauntlet", "RabadonsDeathcap", "ArchangelsStaff", "BlueBuff", "SpearOfShojin", "NashorsTooth", "Morellonomicon", "VoidStaff", "HextechGunblade"}
