@@ -358,14 +358,48 @@ for ck, cl in clusters.items():
     w_p = sum(1 for b in cl["boards"] if b[0] == 1) / g * 100
 
     top_units = [u for u, _ in sorted(cl["u_cnt"].items(), key=lambda x: -x[1])[:8]]
-    top_items = [it for it, _ in sorted(cl["it_cnt"].items(), key=lambda x: -x[1])[:4]]
+
+    # Calcul des items par champion DANS cette compo (Gants de voleur toujours seul)
+    u_build_cnt = defaultdict(lambda: defaultdict(int))
+    u_itemized_g = defaultdict(int)
+    global_prio_cnt = defaultdict(int)
+
+    for b in cl["boards"]:
+        for un, its in b[3].items():
+            clean_its = [it for it in its if "Emblem" not in it]
+            if not clean_its:
+                continue
+            if any("ThiefsGloves" in it for it in clean_its):
+                sig = ("ThiefsGloves",)
+            else:
+                sig = tuple(sorted(clean_its)[:3])
+            u_build_cnt[un][sig] += 1
+            if len(clean_its) >= 2 or sig == ("ThiefsGloves",):
+                u_itemized_g[un] += 1
+            for it in sig:
+                global_prio_cnt[it] += 1
+
+    # Top 3 carrys itemisés de la compo et leur BIS spécifique à cette compo
+    unit_bis = {}
+    carries_sorted = sorted(
+        [u for u in top_units if u_itemized_g[u] >= max(2, round(g * 0.18))],
+        key=lambda u: -u_itemized_g[u]
+    )[:3]
+    for cu in carries_sorted:
+        best_build = sorted(u_build_cnt[cu].items(), key=lambda x: -x[1])[0][0]
+        unit_bis[cu] = list(best_build)
+
+    # Item Priority (sans doublon et Gants de voleur compté comme 1 seul bloc)
+    top_items = [it for it, _ in sorted(global_prio_cnt.items(), key=lambda x: -x[1])[:4]]
+
     top_tr = sorted(cl["tr_cnt"].items(), key=lambda x: -x[1])[0][0] if cl["tr_cnt"] else ""
-    carry_clean = "".join([c for c in top_units[0] if not c.isdigit()]) if top_units else ""
+    main_carry = carries_sorted[0] if carries_sorted else (top_units[0] if top_units else "")
+    carry_clean = "".join([c for c in main_carry if not c.isdigit()])
     tr_clean = "".join([c for c in top_tr if not c.isdigit()]).strip()
     prefix = "Collab " if cl["is_collab"] and "Collab" not in tr_clean else ""
     comp_name = f"{prefix}{tr_clean} {carry_clean}".strip() or carry_clean
 
-    # Variantes automatiques (Niveau 9 / Unlock tardif et Emblème)
+    # Variantes automatiques (Niveau 9 et Emblème avec nom exact + meilleur porteur)
     alts = []
     lvl9_b = [b for b in cl["boards"] if b[1] >= 9 and len(b[2]) >= 9]
     if len(lvl9_b) >= max(3, round(g * 0.15)):
@@ -378,6 +412,7 @@ for ck, cl in clusters.items():
         if extra_cnt:
             best_9 = sorted(extra_cnt.items(), key=lambda x: -x[1])[0][0]
             alts.append({
+                "type": "lvl9",
                 "label": f"Variante Lvl 9 (+{''.join([c for c in best_9 if not c.isdigit()])})",
                 "units": top_units[:8] + [best_9]
             })
@@ -385,11 +420,28 @@ for ck, cl in clusters.items():
     emb_b = [b for b in cl["boards"] if any("Emblem" in it for its in b[3].values() for it in its)]
     if len(emb_b) >= max(3, round(g * 0.15)):
         emb_u_cnt = defaultdict(int)
+        emb_type_cnt = defaultdict(int)
+        emb_holder_cnt = defaultdict(lambda: defaultdict(int))
         for b in emb_b:
             for u in b[2]:
                 emb_u_cnt[u] += 1
+            for un, its in b[3].items():
+                for it in its:
+                    if "Emblem" in it:
+                        emb_type_cnt[it] += 1
+                        emb_holder_cnt[it][un] += 1
         emb_units = [u for u, _ in sorted(emb_u_cnt.items(), key=lambda x: -x[1])[:8]]
-        alts.append({"label": "Variante Emblème", "units": emb_units})
+        best_emb = sorted(emb_type_cnt.items(), key=lambda x: -x[1])[0][0]
+        best_holder = sorted(emb_holder_cnt[best_emb].items(), key=lambda x: -x[1])[0][0]
+        emb_clean = "".join([c for c in best_emb if not c.isdigit()]).replace("Emblem", " Emblem").strip()
+        holder_clean = "".join([c for c in best_holder if not c.isdigit()])
+        alts.append({
+            "type": "emb",
+            "label": f"Variante Spatule : {emb_clean} (sur {holder_clean})",
+            "emb": best_emb,
+            "holder": best_holder,
+            "units": emb_units
+        })
 
     auto_comps.append({
         "name": comp_name,
@@ -399,9 +451,11 @@ for ck, cl in clusters.items():
         "top4": round(t4_p, 1),
         "winrate": round(w_p, 1),
         "units": top_units,
+        "unitBis": unit_bis,
         "items": top_items,
         "alts": alts
     })
+
 
 auto_comps.sort(key=lambda x: (x["avgPlace"], -x["games"]))
 out["autoComps"] = auto_comps[:35]
