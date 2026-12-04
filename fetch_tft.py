@@ -79,7 +79,7 @@ if os.path.exists("stats.json"):
     try:
         with open("stats.json", "r", encoding="utf-8") as f:
             old = json.load(f)
-        if old.get("minTier") == MIN_TIER and "_raw" in old and any("byStar" in u for u in old["_raw"].get("u", {}).values()):
+        if old.get("minTier") == MIN_TIER and "_raw" in old and "boards" in old["_raw"] and any("byStar" in u for u in old["_raw"].get("u", {}).values()):
             state = old["_raw"]
             print(f"Reprise du cumul existant ({state['totalBoards']} plateaux déjà enregistrés)")
         else:
@@ -193,6 +193,33 @@ for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
                 if u1 != u2:
                     add_rec(get_u(u1)["allies"], u2, pl, is_t4, is_w)
                     add_rec(get_u(u1)["byStar"][unit_tiers[u1]]["allies"], u2, pl, is_t4, is_w)
+                            # Sauvegarde compacte du plateau (avec détection Collab)
+        collab_num = 0
+        for t in part.get("traits", []):
+            if "Collab" in t.get("name", "") and t.get("style", 0) >= 1:
+                collab_num = t.get("num_units", 0)
+                break
+
+        u_list = []
+        for u in part.get("units", []):
+            un = u.get("character_id", "").split("_")[-1]
+            if un:
+                its = [it.split("_")[-1] for it in u.get("itemNames", []) if it]
+                u_list.append([un, u.get("rarity", 0), its])
+        u_list.sort(key=lambda x: (-len(x[2]), -x[1]))
+        if len(u_list) >= 5:
+            b_list = state.setdefault("boards", [])
+            b_list.append([
+                pl,
+                part.get("level", 8),
+                [x[0] for x in u_list],
+                {x[0]: x[2] for x in u_list if x[2]},
+                active_traits[:2],
+                collab_num
+            ])
+            if len(b_list) > 8000:
+                del b_list[:len(b_list) - 8000]
+
 state["seenMatches"] = list(seen_set)[-5000:]
 
 
@@ -263,6 +290,133 @@ for k, (g, p, t4, w) in state["i"].items():
 for k, (g, p, t4, w) in state["c"].items():
     if g >= 3:
         out["comps"][k] = {"games": g, "avgPlace": round(p / g, 2), "top4": round(t4 / g * 100, 1), "winrate": round(w / g * 100, 1)}
+        # 5. Détection des compos méta (seuil 0.4%) & compos Collab (seuil 0.05%) + rotations Collab
+clusters = {}
+collab_rot = {}
+
+for entry_b in state.get("boards", []):
+    pl, lvl, u_names, u_items, tr_top = entry_b[:5]
+    collab_n = entry_b[5] if len(entry_b) > 5 else 0
+    is_collab = collab_n >= 3
+
+    core = tuple(sorted(u_names[:6]))
+    if len(core) < 5:
+        continue
+
+    matched = None
+    core_set = set(core)
+    for ck, cdata in clusters.items():
+        if cdata["is_collab"] == is_collab and len(core_set & set(ck)) >= 5:
+            matched = ck
+            break
+    key = matched or core
+    cl = clusters.setdefault(key, {
+        "is_collab": is_collab,
+        "boards": [],
+        "u_cnt": defaultdict(int),
+        "it_cnt": defaultdict(int),
+        "tr_cnt": defaultdict(int)
+    })
+    cl["boards"].append((pl, lvl, u_names, u_items))
+    for un in u_names:
+        cl["u_cnt"][un] += 1
+    for un, its in u_items.items():
+        for it in its:
+            if "Emblem" not in it:
+                cl["it_cnt"][it] += 1
+    if tr_top:
+        cl["tr_cnt"][" ".join(tr_top)] += 1
+
+    # Suivi spécifique des rotations Collab (Sona + partenaires récurrents)
+    if is_collab and any("Sona" in u for u in u_names):
+        rot_key = tuple(sorted([u for u in u_names if "Sona" not in u][:4]))
+        r_matched = None
+        for rk in collab_rot:
+            if len(set(rot_key) & set(rk)) >= 3:
+                r_matched = rk
+                break
+        rk_final = r_matched or rot_key
+        rc = collab_rot.setdefault(rk_final, {"g": 0, "p": 0, "t4": 0, "w": 0, "u_cnt": defaultdict(int)})
+        rc["g"] += 1; rc["p"] += pl; rc["t4"] += (1 if pl <= 4 else 0); rc["w"] += (1 if pl == 1 else 0)
+        for un in u_names:
+            rc["u_cnt"][un] += 1
+
+total_b = len(state.get("boards", []))
+min_std = max(10, round(total_b * 0.004))      # 0.4% pour les compos standards
+min_collab = max(3, round(total_b * 0.0005))   # 0.05% (8x plus sensible) pour les compos Collab
+
+auto_comps = []
+for ck, cl in clusters.items():
+    g = len(cl["boards"])
+    threshold = min_collab if cl["is_collab"] else min_std
+    if g < threshold:
+        continue
+
+    avg_p = sum(b[0] for b in cl["boards"]) / g
+    t4_p = sum(1 for b in cl["boards"] if b[0] <= 4) / g * 100
+    w_p = sum(1 for b in cl["boards"] if b[0] == 1) / g * 100
+
+    top_units = [u for u, _ in sorted(cl["u_cnt"].items(), key=lambda x: -x[1])[:8]]
+    top_items = [it for it, _ in sorted(cl["it_cnt"].items(), key=lambda x: -x[1])[:4]]
+    top_tr = sorted(cl["tr_cnt"].items(), key=lambda x: -x[1])[0][0] if cl["tr_cnt"] else ""
+    carry_clean = "".join([c for c in top_units[0] if not c.isdigit()]) if top_units else ""
+    tr_clean = "".join([c for c in top_tr if not c.isdigit()]).strip()
+    prefix = "Collab " if cl["is_collab"] and "Collab" not in tr_clean else ""
+    comp_name = f"{prefix}{tr_clean} {carry_clean}".strip() or carry_clean
+
+    # Variantes automatiques (Niveau 9 / Unlock tardif et Emblème)
+    alts = []
+    lvl9_b = [b for b in cl["boards"] if b[1] >= 9 and len(b[2]) >= 9]
+    if len(lvl9_b) >= max(3, round(g * 0.15)):
+        extra_cnt = defaultdict(int)
+        base_set = set(top_units[:8])
+        for b in lvl9_b:
+            for u in b[2]:
+                if u not in base_set:
+                    extra_cnt[u] += 1
+        if extra_cnt:
+            best_9 = sorted(extra_cnt.items(), key=lambda x: -x[1])[0][0]
+            alts.append({
+                "label": f"Variante Lvl 9 (+{''.join([c for c in best_9 if not c.isdigit()])})",
+                "units": top_units[:8] + [best_9]
+            })
+
+    emb_b = [b for b in cl["boards"] if any("Emblem" in it for its in b[3].values() for it in its)]
+    if len(emb_b) >= max(3, round(g * 0.15)):
+        emb_u_cnt = defaultdict(int)
+        for b in emb_b:
+            for u in b[2]:
+                emb_u_cnt[u] += 1
+        emb_units = [u for u, _ in sorted(emb_u_cnt.items(), key=lambda x: -x[1])[:8]]
+        alts.append({"label": "Variante Emblème", "units": emb_units})
+
+    auto_comps.append({
+        "name": comp_name,
+        "isCollab": cl["is_collab"],
+        "games": g,
+        "avgPlace": round(avg_p, 2),
+        "top4": round(t4_p, 1),
+        "winrate": round(w_p, 1),
+        "units": top_units,
+        "items": top_items,
+        "alts": alts
+    })
+
+auto_comps.sort(key=lambda x: (x["avgPlace"], -x["games"]))
+out["autoComps"] = auto_comps[:35]
+
+out["collabRotations"] = [
+    {
+        "units": [u for u, _ in sorted(rc["u_cnt"].items(), key=lambda x: -x[1])[:6]],
+        "games": rc["g"],
+        "avgPlace": round(rc["p"] / rc["g"], 2),
+        "top4": round(rc["t4"] / rc["g"] * 100, 1),
+        "winrate": round(rc["w"] / rc["g"] * 100, 1)
+    }
+    for rc in sorted(collab_rot.values(), key=lambda x: (-x["g"], x["p"] / x["g"]))
+    if rc["g"] >= 2
+][:40]
+
 
 if state["totalBoards"] == 0 or not out["champions"]:
     raise RuntimeError("0 partie récupérée")
