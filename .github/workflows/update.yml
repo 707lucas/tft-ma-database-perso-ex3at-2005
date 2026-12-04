@@ -26,7 +26,9 @@ jobs:
               print(ip + " " + host)
           ' | sudo tee -a /etc/hosts
       - run: python fetch_tft.py
-             python fetch_profile.py
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+      - run: python fetch_profile.py
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
       - run: |
