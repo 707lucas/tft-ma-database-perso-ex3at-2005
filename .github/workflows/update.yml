@@ -26,11 +26,12 @@ jobs:
               print(ip + " " + host)
           ' | sudo tee -a /etc/hosts
       - run: python fetch_tft.py
+             python fetch_profile.py
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
       - run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add stats.json
+          git add stats.json my_profile.json
           git commit -m "Update TFT stats" || exit 0
           git push
