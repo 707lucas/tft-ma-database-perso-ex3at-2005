@@ -246,22 +246,33 @@ out = {
     "_raw": state
 }
 
-def format_bucket(b, stars_arr=None):
+BIS_MIN_GAMES = 3
+
+def empty_formatted(star=None):
+    return {
+        "games": 0, "playRate": 0, "avgPlace": None, "top4": None, "winrate": None,
+        "stars": [100.0 if star == i else 0.0 for i in (1, 2, 3)] if star else None,
+        "places": [0.0] * 8, "itemCounts": [0.0] * 4, "bis": None, "bisAvg": None,
+        "tbl": {"items": [], "pairs": [], "trios": [], "units": [], "traits": []}
+    }
+
+def format_bucket(b, stars_arr=None, star=None):
     if not b or b["g"] < 1:
-        return None
+        return empty_formatted(star) if star else None
     b_avg = b["p"] / b["g"]
     t_rows = pack_rows(b["trios"], b_avg, min_g=1)
+    bis_rows = [r for r in t_rows if r[1] >= BIS_MIN_GAMES]
     return {
         "games": b["g"],
         "playRate": round(b["g"] / max(state["totalBoards"], 1) * 100, 1),
         "avgPlace": round(b_avg, 2),
         "top4": round(b["t4"] / b["g"] * 100, 1),
         "winrate": round(b["w"] / b["g"] * 100, 1),
-        "stars": stars_arr,
+        "stars": [100.0 if star == i else 0.0 for i in (1, 2, 3)] if star else stars_arr,
         "places": [round(x / b["g"] * 100, 1) for x in b["places"]],
         "itemCounts": [round(x / b["g"] * 100, 1) for x in b["icount"]],
-        "bis": t_rows[0][0] if t_rows else None,
-        "bisAvg": t_rows[0][3] if t_rows else None,
+        "bis": bis_rows[0][0] if bis_rows else None,
+        "bisAvg": bis_rows[0][3] if bis_rows else None,
         "tbl": {
             "items": pack_rows(b["items"], b_avg, min_g=1),
             "pairs": pack_rows(b["pairs"], b_avg, min_g=1),
@@ -278,9 +289,7 @@ for k, s in state["u"].items():
     entry = format_bucket(s, stars_pct)
     entry["byStar"] = {}
     for st_key in ("1", "2", "3"):
-        sb_fmt = format_bucket(s.get("byStar", {}).get(st_key), stars_pct)
-        if sb_fmt:
-            entry["byStar"][st_key] = sb_fmt
+        entry["byStar"][st_key] = format_bucket(s.get("byStar", {}).get(st_key), star=int(st_key))
     out["champions"][k] = entry
 
 
