@@ -3,7 +3,7 @@ from collections import defaultdict
 from itertools import combinations
 
 # === RÉGLAGES ===
-MIN_TIER = "SILVER"   # Mets "SILVER", "DIAMOND", "MASTER" ou "GRANDMASTER"
+MIN_TIER = "EMERALD"   # Mets "SILVER", "DIAMOND", "MASTER" ou "GRANDMASTER"
 MAX_MATCHES_PER_RUN = 300  # 300 matchs = 2 400 plateaux ajoutés à chaque exécution
 # ================
 
@@ -120,7 +120,7 @@ def add_ic(dic, key, pl, t4, w):
     r = dic.setdefault(key, [0, 0, 0, 0])
     r[0] += 1; r[1] += pl; r[2] += t4; r[3] += w
 
-strict_filter = MIN_TIER in ("MASTER", "GRANDMASTER")
+strict_filter = MIN_TIER in ("EMERALD", "DIAMOND", "MASTER", "GRANDMASTER")
 
 for mid in list(match_ids)[:MAX_MATCHES_PER_RUN]:
     m = get(f"{BASE_ROUTE}/tft/match/v1/matches/{mid}")
