@@ -10470,47 +10470,51 @@ function renderGsPanel(target, g, st) {
 
                     [].forEach.call(box.querySelectorAll("*"), function (el) {
                           if (el.children.length || el.dataset.gsZeroDone) return;
-                                if (!/^\s*0\s*parties?\s*$/i.test(el.textContent)) return;
-                                      el.dataset.gsZeroDone = "1";
+                                var raw = el.textContent.replace(/\u00a0/g, " ").trim();
+                                      if (raw.length > 25 || !/0\s*partie/i.test(raw)) return;
+                                            el.dataset.gsZeroDone = "1";
 
-      var card = el.closest(".comp") || (el.parentElement && el.parentElement.parentElement && el.parentElement.parentElement.parentElement) || el.parentElement;
-                                                              if (!card) return;
-                                                        var cardTxt = norm(card.textContent);
+                                                  /* Remonte jusqu'à la carte complète de la compo (contenant le titre et les hexagones) */
+                                                        var card = el.parentElement;
+                                                              while (card && card !== box && card.offsetWidth < box.offsetWidth * 0.6) {
+                                                                      card = card.parentElement;
+                                                                            }
+                                                                                  if (!card || card === box) return;
+                                                                                        var cardTxt = norm(card.textContent);
 
-                                                              /* 1) Cherche si c'est une compo méta auto (avec stats exactes sauvegardées) */
-                                                                    var matchedComp = comps.find(function (c) {
-                                                                            return c && c.n && cardTxt.indexOf(norm(c.n)) >= 0;
-                                                                                  });
+                                                                                              var matchedComp = comps.find(function (c) {
+                                                                                                      return c && c.n && cardTxt.indexOf(norm(c.n)) >= 0;
+                                                                                                            });
 
-                                                                                        if (matchedComp && matchedComp.__meta) {
-                                                                                                var m = matchedComp.__meta;
-                                                                                                        var col = m.avgPlace <= 4.15 ? "#4ade80" : m.avgPlace <= 4.55 ? "#facc15" : "#f87171";
-                                                                                                                el.innerHTML =
-                                                                                                                          '<div style="text-align:right;line-height:1.35">' +
-                                                                                                                                      '<div style="font-size:12px;font-weight:800;color:' + col + '">' + Number(m.avgPlace).toFixed(2).replace(".", ",") + ' <span style="font-size:10px;opacity:.75">Avg</span></div>' +
-                                                                                                                                                  '<div style="font-size:10.5px;color:#a09b8c">' + m.games + ' parties · Top 4 <b style="color:#38bdf8">' + Number(m.top4).toFixed(1).replace(".", ",") + '%</b></div>' +
-                                                                                                                                                            '</div>';
-                                                                                                                                                                    return;
-                                                                                                                                                                          }
+                                                                                                                  if (matchedComp && matchedComp.__meta) {
+                                                                                                                          var m = matchedComp.__meta;
+                                                                                                                                  var col = m.avgPlace <= 4.15 ? "#4ade80" : m.avgPlace <= 4.55 ? "#facc15" : "#f87171";
+                                                                                                                                          el.innerHTML =
+                                                                                                                                                    '<div style="text-align:right;line-height:1.35;white-space:nowrap">' +
+                                                                                                                                                                '<div style="font-size:12px;font-weight:800;color:' + col + '">' + Number(m.avgPlace).toFixed(2).replace(".", ",") + ' <span style="font-size:10px;opacity:.75">Avg</span></div>' +
+                                                                                                                                                                            '<div style="font-size:10.5px;color:#a09b8c">' + m.games + ' parties · Top 4 <b style="color:#38bdf8">' + Number(m.top4).toFixed(1).replace(".", ",") + '%</b></div>' +
+                                                                                                                                                                                      '</div>';
+                                                                                                                                                                                              return;
+                                                                                                                                                                                                    }
 
-                                                                                                                                                                                /* 2) Sinon cherche dans GS.c */
-                                                                                                                                                                                      var hit = Object.keys(GS.c).find(function (k) {
-                                                                                                                                                                                              return k.length >= 4 && cardTxt.indexOf(k) >= 0;
-                                                                                                                                                                                                    });
-                                                                                                                                                                                                          if (hit && GS.c[hit]) {
-                                                                                                                                                                                                                  var s = GS.c[hit];
-                                                                                                                                                                                                                          el.innerHTML =
-                                                                                                                                                                                                                                    '<div style="text-align:right;line-height:1.35">' +
-                                                                                                                                                                                                                                                '<div style="font-size:12px;font-weight:800;color:#4ade80">' + (s.a != null ? Number(s.a).toFixed(2).replace(".", ",") : "—") + ' <span style="font-size:10px;opacity:.75">Avg</span></div>' +
-                                                                                                                                                                                                                                                            '<div style="font-size:10.5px;color:#a09b8c">' + (s.g || 0) + ' parties · Top 4 <b style="color:#38bdf8">' + pS(s.t) + '</b></div>' +
-                                                                                                                                                                                                                                                                      '</div>';
-                                                                                                                                                                                                                                                                            } else {
-                                                                                                                                                                                                                                                                                    el.textContent = "Compo perso";
-                                                                                                                                                                                                                                                                                            el.style.opacity = "0.55";
-                                                                                                                                                                                                                                                                                                  }
-                                                                                                                                                                                                                                                                                                      });
-                                                                                                                                                                                                                                                                                                        }
+                                                                                                                                                                                                          var hit = Object.keys(GS.c).find(function (k) {
+                                                                                                                                                                                                                  return k.length >= 4 && cardTxt.indexOf(k) >= 0;
+                                                                                                                                                                                                                        });
+                                                                                                                                                                                                                              if (hit && GS.c[hit]) {
+                                                                                                                                                                                                                                      var s = GS.c[hit];
+                                                                                                                                                                                                                                              el.innerHTML =
+                                                                                                                                                                                                                                                        '<div style="text-align:right;line-height:1.35;white-space:nowrap">' +
+                                                                                                                                                                                                                                                                    '<div style="font-size:12px;font-weight:800;color:#4ade80">' + (s.a != null ? Number(s.a).toFixed(2).replace(".", ",") : "—") + ' <span style="font-size:10px;opacity:.75">Avg</span></div>' +
+                                                                                                                                                                                                                                                                                '<div style="font-size:10.5px;color:#a09b8c">' + (s.g || 0) + ' parties · Top 4 <b style="color:#38bdf8">' + pS(s.t) + '</b></div>' +
+                                                                                                                                                                                                                                                                                          '</div>';
+                                                                                                                                                                                                                                                                                                } else {
+                                                                                                                                                                                                                                                                                                        el.textContent = "Compo perso";
+                                                                                                                                                                                                                                                                                                                el.style.opacity = "0.55";
+                                                                                                                                                                                                                                                                                                                      }
+                                                                                                                                                                                                                                                                                                                          });
+                                                                                                                                                                                                                                                                                                                            }
 
+  
                   setInterval(function () {
                       try { enhanceUnitModal(); } catch (e) {}
                           try { enhanceCards(); } catch (e) {}
