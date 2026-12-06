@@ -10115,14 +10115,17 @@ window.__tftPatch = S19PATCH;
                                                                                 play: tagPlay, traits: [], units: uNames, early: [], flex: [],
                                                                                                 items: iNames, aug: [],
                                                                                                                 tips: "Détectée automatiquement sur " + ac.games + " plateaux (Top 4 : " + ac.top4 + "% · Victoire : " + ac.winrate + "%).",
-                                                                                                                                stages: ["—", "—", "—"], res: [], board: autoBoard, eboard: [], alts: alts,
-                                                                                                                                                __meta: metaObj
+stages: ["—", "—", "—"], res: [], board: autoBoard, eboard: autoBoard, alts: alts,
+__meta: metaObj
                                                                                                                                                               });
+                                                                                                                                                              
                                                                                                                                                                           } else if (existing.id === cid) {
                                                                                                                                                                                         existing.t = tier;
                                                                                                                                                                                                       existing.img = carryImg;
                                                                                                                                                                                                                     existing.units = uNames;
                                                                                                                                                                                                                                   existing.board = autoBoard;
+                                                                                                                                                                                                                                       existing.eboard = autoBoard;
+                                                                                                                                                                                                                                
                                                                                                                                                                                                                                                 existing.items = iNames;
                                                                                                                                                                                                                                                               existing.alts = alts;
                                                                                                                                                                                                                                                                             existing.play = tagPlay;
@@ -10486,13 +10489,10 @@ function renderGsPanel(target, g, st) {
                                                                                                       var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null, false);
                                                                                                             var node, targets = [];
                                                                                                                   while ((node = walker.nextNode())) {
-                                                                                                                          if (/0\s*partie/i.test(node.nodeValue || "")) targets.push(node);
-                                                                                                                                }
-                                                                                                                                      targets.forEach(function (tn) {
-                                                                                                                                              var el = tn.parentElement;
-                                                                                                                                                      if (!el || el.dataset.gsZeroDone) return;
-                                                                                                                                                              el.dataset.gsZeroDone = "1";
-
+                                                                                                                          if (/0\s*partie/i.test(node.nodeValue || "")) targets.push(node);                                                                                                                                
+      targets.forEach(function (tn) {
+                var el = tn.parentElement;
+                        if (!el) return;      
                                                                                                                                                                       var card = el.parentElement;
                                                                                                                                                                               while (card && card !== box && card.offsetWidth < box.offsetWidth * 0.55) {
                                                                                                                                                                                         card = card.parentElement;
@@ -10536,7 +10536,7 @@ function renderGsPanel(target, g, st) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         }
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             }
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               }
-
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            }
   
   
                   setInterval(function () {
