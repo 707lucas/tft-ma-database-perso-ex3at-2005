@@ -10473,8 +10473,8 @@ function renderGsPanel(target, g, st) {
                                 if (!/^\s*0\s*parties?\s*$/i.test(el.textContent)) return;
                                       el.dataset.gsZeroDone = "1";
 
-      var card = el.closest(".comp, [onclick]") || (el.parentElement && el.parentElement.parentElement) || el.parentElement;
-                                                        if (!card) return;
+      var card = el.closest(".comp") || (el.parentElement && el.parentElement.parentElement && el.parentElement.parentElement.parentElement) || el.parentElement;
+                                                              if (!card) return;
                                                         var cardTxt = norm(card.textContent);
 
                                                               /* 1) Cherche si c'est une compo méta auto (avec stats exactes sauvegardées) */
